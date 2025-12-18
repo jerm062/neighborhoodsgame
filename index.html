@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EarthBound Board Game</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js"></script>
+  <style>
+    body {
+      font-family: 'Press Start 2P', cursive;
+      background: #f0f8ff;
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+    .game-container {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .player-mat {
+      border: 3px dashed #555;
+      background: #fff;
+      padding: 10px;
+      width: 300px;
+      min-height: 400px;
+    }
+    .town-square {
+      border: 4px double #000;
+      background: #e0f7fa;
+      padding: 20px;
+      margin: 0 auto;
+      width: 600px;
+      text-align: center;
+    }
+    .card {
+      width: 100px;
+      height: 150px;
+      border: 2px dotted #000;
+      background: #fff;
+      margin: 5px;
+      display: inline-block;
+      cursor: grab;
+      position: relative;
+    }
+    .card img {
+      width: 80px;
+      height: 80px;
+      image-rendering: pixelated;
+    }
+    .card-slot {
+      width: 100px;
+      height: 150px;
+      border: 2px dotted #999;
+      display: inline-block;
+      margin: 5px;
+    }
+    .spot {
+      width: 100px;
+      height: 100px;
+      border: 1px solid #ccc;
+      display: inline-block;
+      margin: 5px;
+      position: relative;
+    }
+    .spot.occupied {
+      border-color: red;
+    }
+    .game-log {
+      border: 2px solid #333;
+      height: 100px;
+      overflow-y: scroll;
+      background: #fff;
+      font-size: 10px;
+      margin-top: 10px;
+    }
+    .resource {
+      width: 30px;
+      height: 30px;
+      display: inline-block;
+      margin: 2px;
+    }
+    .upload-panel {
+      border: 2px solid #000;
+      padding: 10px;
+      margin-bottom: 20px;
+      background: #fff;
+    }
+    .upload-panel input {
+      margin: 5px 0;
+    }
+    .asset-preview {
+      width: 50px;
+      height: 50px;
+      margin: 5px;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <h1>EarthBound Board Game</h1>
+
+  <!-- Asset Upload Panel -->
+  <div class="upload-panel">
+    <h2>Upload Game Assets</h2>
+    <div>
+      <label for="card-upload">Upload Card Image:</label>
+      <input type="file" id="card-upload" accept="image/*">
+    </div>
+    <div>
+      <label for="token-upload">Upload Token Image:</label>
+      <input type="file" id="token-upload" accept="image/*">
+    </div>
+    <div>
+      <label for="resource-upload">Upload Resource Image:</label>
+      <input type="file" id="resource-upload" accept="image/*">
+    </div>
+    <div id="asset-previews"></div>
+  </div>
+
+  <div class="game-container">
+    <!-- Player 1 Mat -->
+    <div class="player-mat" id="player1">
+      <h2>Player 1</h2>
+      <div class="card-slot" id="p1-slot1">
+        <div class="card" draggable="true" data-player="1" data-card="donnie">
+          <img src="https://via.placeholder.com/80/0000FF/FFFFFF?text=D" alt="Donnie" class="card-image">
+          <p>DONNIE</p>
+        </div>
+      </div>
+      <div class="card-slot" id="p1-slot2"></div>
+      <div>
+        <p>Resources:</p>
+        <img class="resource" src="https://via.placeholder.com/30/FF0000/FFFFFF?text=P" alt="Pizza">
+        <img class="resource" src="https://via.placeholder.com/30/00FF00/FFFFFF?text=F" alt="Floppy">
+      </div>
+    </div>
+
+    <!-- Town Square -->
+    <div class="town-square" id="town-square">
+      <h2>Town Square</h2>
+      <div class="spot" data-spot="1"></div>
+      <div class="spot" data-spot="2"></div>
+      <div class="spot" data-spot="3"></div>
+      <div class="spot" data-spot="4"></div>
+      <div class="game-log" id="game-log">
+        <p>Game started!</p>
+      </div>
+    </div>
+
+    <!-- Player 2 Mat -->
+    <div class="player-mat" id="player2">
+      <h2>Player 2</h2>
+      <div class="card-slot" id="p2-slot1">
+        <div class="card" draggable="true" data-player="2" data-card="guy">
+          <img src="https://via.placeholder.com/80/00FF00/FFFFFF?text=G" alt="Guy" class="card-image">
+          <p>GUY</p>
+        </div>
+      </div>
+      <div class="card-slot" id="p2-slot2"></div>
+      <div>
+        <p>Resources:</p>
+        <img class="resource" src="https://via.placeholder.com/30/FF0000/FFFFFF?text=P" alt="Pizza">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Enable drag-and-drop for cards
+    interact('.card').draggable({
+      listeners: {
+        move(event) {
+          const target = event.target;
+          const x = (parseFloat(target.getAttribute('data-x')) || 0) + event.dx;
+          const y = (parseFloat(target.getAttribute('data-y')) || 0) + event.dy;
+          target.style.transform = `translate(${x}px, ${y}px)`;
+          target.setAttribute('data-x', x);
+          target.setAttribute('data-y', y);
+        },
+      },
+    });
+
+    // Enable drop on spots
+    interact('.spot').dropzone({
+      accept: '.card',
+      overlap: 0.5,
+      ondrop: (event) => {
+        const card = event.relatedTarget;
+        const spot = event.target;
+
+        // Check if spot is occupied
+        if (spot.classList.contains('occupied')) {
+          alert('This spot is already occupied!');
+          return;
+        }
+
+        // Place the card
+        spot.appendChild(card);
+        spot.classList.add('occupied');
+        card.style.transform = 'none';
+
+        // Log the action
+        const log = document.getElementById('game-log');
+        log.innerHTML += `<p>Player ${card.dataset.player} placed ${card.dataset.card} on spot ${spot.dataset.spot}</p>`;
+        log.scrollTop = log.scrollHeight;
+      },
+    });
+
+    // Asset Upload Logic
+    document.getElementById('card-upload').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          const img = document.createElement('img');
+          img.src = event.target.result;
+          img.className = 'asset-preview';
+          img.dataset.type = 'card';
+          document.getElementById('asset-previews').appendChild(img);
+
+          // Allow clicking on preview to add to game
+          img.addEventListener('click', function() {
+            const cardSlot = document.querySelector('.card-slot:empty');
+            if (cardSlot) {
+              const card = document.createElement('div');
+              card.className = 'card';
+              card.setAttribute('draggable', 'true');
+              card.setAttribute('data-player', '1');
+              card.setAttribute('data-card', 'custom');
+              card.innerHTML = `<img src="${img.src}" class="card-image"><p>CUSTOM</p>`;
+              cardSlot.appendChild(card);
+
+              // Re-enable drag-and-drop for new card
+              interact(card).draggable({
+                listeners: {
+                  move(event) {
+                    const target = event.target;
+                    const x = (parseFloat(target.getAttribute('data-x')) || 0) + event.dx;
+                    const y = (parseFloat(target.getAttribute('data-y')) || 0) + event.dy;
+                    target.style.transform = `translate(${x}px, ${y}px)`;
+                    target.setAttribute('data-x', x);
+                    target.setAttribute('data-y', y);
+                  },
+                },
+              });
+            }
+          });
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    // Repeat for token and resource uploads
+    document.getElementById('token-upload').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          const img = document.createElement('img');
+          img.src = event.target.result;
+          img.className = 'asset-preview';
+          img.dataset.type = 'token';
+          document.getElementById('asset-previews').appendChild(img);
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    document.getElementById('resource-upload').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          const img = document.createElement('img');
+          img.src = event.target.result;
+          img.className = 'asset-preview';
+          img.dataset.type = 'resource';
+          document.getElementById('asset-previews').appendChild(img);
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+  </script>
+</body>
+</html>
